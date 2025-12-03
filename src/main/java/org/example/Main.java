@@ -112,45 +112,6 @@ public class Main {
         System.out.println("=".repeat(80));
 
         compareAlgorithms(greedyResult, dpResult, greedyTime, dpTime);
-
-        // Алгоритмын зөв байдлын нотолгоо
-        System.out.println("\n" + "=".repeat(80));
-        System.out.println("АЛГОРИТМЫН ЗӨВ БАЙДЛЫН НОТОЛГОО:");
-        System.out.println("=".repeat(80));
-
-        System.out.println("\n" + greedy.proveLoopInvariant());
-        System.out.println("\n" + dp.proveCorrectness());
-
-        // Нарийн төвөгтэй байдлын шинжилгээ
-        System.out.println("\n" + "=".repeat(80));
-        System.out.println("НАРИЙН ТӨВӨГТЭЙ БАЙДЛЫН ШИНЖИЛГЭЭ:");
-        System.out.println("=".repeat(80));
-
-        System.out.println("\n" + greedy.analyzeComplexity());
-        System.out.println("\n" + dp.analyzeComplexity());
-
-        // Бичил шалгалт
-        System.out.println("\n" + "=".repeat(80));
-        System.out.println("БИЧИЛ ШАЛГАЛТ:");
-        System.out.println("=".repeat(80));
-
-        runUnitTests(hyphenator);
-
-        // Санах ойн зарцуулалтын шинжилгээ
-        System.out.println("\n" + "=".repeat(80));
-        System.out.println("САНАХ ОЙН ЗАРЦУУЛАЛТ:");
-        System.out.println("=".repeat(80));
-
-        analyzeMemoryUsage(words, width, hyphenator, useHyphenation);
-
-        // Дүгнэлт
-        System.out.println("\n" + "=".repeat(80));
-        System.out.println("ДҮГНЭЛТ:");
-        System.out.println("=".repeat(80));
-
-        printConclusion(greedyTime, dpTime);
-
-        sc.close();
     }
 
     /**
@@ -266,156 +227,528 @@ public class Main {
         }
         return count;
     }
+}
 
-    /**
-     * Бичил шалгалт
-     */
-    private static void runUnitTests(HyphenationUtil hyphenator) {
-        System.out.println("\nБИЧИЛ ШАЛГАЛТ ҮР ДҮН:");
+class HyphenationUtil {
+    private final String lang;
+    private Map<String, List<Integer>> hyphenationCache = new HashMap<>();
 
-        int passed = 0;
-        int total = 5;
+    public HyphenationUtil(String lang) {
+        this.lang = lang;
+    }
 
-        // Тест 1: Hyphenation points
-        try {
-            List<Integer> points = hyphenator.getHyphenationPoints("programming");
-            System.out.printf("✓ Тест 1 - Hyphenation: programming -> %s%n", points);
-            passed++;
-        } catch (Exception e) {
-            System.out.printf("✗ Тест 1 - Алдаа: %s%n", e.getMessage());
+    public List<Integer> getHyphenationPoints(String word) {
+        if (hyphenationCache.containsKey(word)) {
+            return hyphenationCache.get(word);
         }
 
-        // Тест 2: Үг таслах
-        try {
-            String hyphenated = hyphenator.hyphenateWord("programming", 6);
-            System.out.printf("✓ Тест 2 - Үг таслах: programming(6) -> %s%n", hyphenated);
-            passed++;
-        } catch (Exception e) {
-            System.out.printf("✗ Тест 2 - Алдаа: %s%n", e.getMessage());
+        List<Integer> points = new ArrayList<>();
+
+        if (word == null || word.length() <= 3) {
+            hyphenationCache.put(word, points);
+            return points;
         }
 
-        // Тест 3: Hyphenation бага урт
-        try {
-            String hyphenated = hyphenator.hyphenateWord("test", 2);
-            System.out.printf("✓ Тест 3 - Бага урт: test(2) -> %s%n", hyphenated);
-            passed++;
-        } catch (Exception e) {
-            System.out.printf("✗ Тест 3 - Алдаа: %s%n", e.getMessage());
+        if (lang.startsWith("en")) {
+            points = getEnglishHyphenationPoints(word);
+        } else if (lang.startsWith("mn")) {
+            points = getMongolianHyphenationPoints(word);
         }
 
-        // Тест 4: Монгол үг
-        try {
-            String hyphenated = hyphenator.hyphenateWord("монгол", 4);
-            System.out.printf("✓ Тест 4 - Монгол үг: монгол(4) -> %s%n", hyphenated);
-            passed++;
-        } catch (Exception e) {
-            System.out.printf("✗ Тест 4 - Алдаа: %s%n", e.getMessage());
-        }
-
-        // Тест 5: Null үг
-        try {
-            String hyphenated = hyphenator.hyphenateWord(null, 5);
-            System.out.printf("✓ Тест 5 - Null үг: null(5) -> %s%n", hyphenated);
-            passed++;
-        } catch (Exception e) {
-            System.out.printf("✗ Тест 5 - Алдаа: %s%n", e.getMessage());
-        }
-
-        System.out.printf("\nНИЙТ: %d/%d тест амжилттай%n", passed, total);
+        hyphenationCache.put(word, points);
+        return points;
     }
 
     /**
-     * Санах ойн зарцуулалтын шинжилгээ
+     * Үгийг өгөгдсөн уртаар таслах, таслагдсан хэсэг болон үлдсэн хэсгийг буцаана
+     * @return String[0] - эхний хэсэг (hyphen-тай), String[1] - үлдсэн хэсэг
      */
-    private static void analyzeMemoryUsage(String[] words, int width,
-                                           HyphenationUtil hyphenator, boolean useHyphenation) {
-        Runtime runtime = Runtime.getRuntime();
-
-        // Greedy алгоритм
-        runtime.gc();
-        long memoryBefore = runtime.totalMemory() - runtime.freeMemory();
-
-        try {
-            GreedyJustifier greedy = new GreedyJustifier(hyphenator, useHyphenation);
-            greedy.justify(words, width);
-        } catch (Exception e) {
-            // Алдааг үл тоомсорлох
+    public String[] splitWord(String word, int maxLength) {
+        if (word == null || word.isEmpty() || maxLength >= word.length()) {
+            return new String[]{word, ""};
         }
 
-        long memoryAfter = runtime.totalMemory() - runtime.freeMemory();
-        long greedyMemory = Math.max(0, memoryAfter - memoryBefore);
-
-        // DP алгоритм
-        runtime.gc();
-        memoryBefore = runtime.totalMemory() - runtime.freeMemory();
-
-        try {
-            DPJustifier dp = new DPJustifier(hyphenator, useHyphenation);
-            dp.justify(words, width);
-        } catch (Exception e) {
-            // Алдааг үл тоомсорлох
+        if (maxLength <= 0) {
+            return new String[]{word, ""};
         }
 
-        memoryAfter = runtime.totalMemory() - runtime.freeMemory();
-        long dpMemory = Math.max(0, memoryAfter - memoryBefore);
+        if (maxLength < 3) {
+            String firstPart = word.substring(0, Math.min(maxLength, word.length()));
+            String remaining = word.substring(Math.min(maxLength, word.length()));
+            return new String[]{firstPart, remaining};
+        }
 
-        System.out.printf("%-25s %-15s %-15s%n", "АЛГОРИТМ", "САНАХ ОЙ", "ХАРЬЦАА");
-        System.out.println("-".repeat(55));
-        System.out.printf("%-25s %,-15d байт %-15s%n",
-                "Greedy", greedyMemory, "1.0x");
-        System.out.printf("%-25s %,-15d байт %,-15.2fx%n",
-                "DP", dpMemory, dpMemory == 0 ? 1.0 : (double)dpMemory/greedyMemory);
+        List<Integer> points = getHyphenationPoints(word);
+        for (int i = points.size() - 1; i >= 0; i--) {
+            int point = points.get(i);
+            if (point <= maxLength && point >= 2 && point < word.length()) {
+                String firstPart = word.substring(0, point) + "-";
+                String remaining = word.substring(point);
+                return new String[]{firstPart, remaining};
+            }
+        }
+
+        int splitPoint = Math.min(maxLength - 1, word.length() - 1);
+        if (splitPoint >= 2) {
+            String firstPart = word.substring(0, splitPoint) + "-";
+            String remaining = word.substring(splitPoint);
+            return new String[]{firstPart, remaining};
+        }
+
+        String firstPart = word.substring(0, Math.min(maxLength, word.length()));
+        String remaining = word.substring(Math.min(maxLength, word.length()));
+        return new String[]{firstPart, remaining};
+    }
+
+    private List<Integer> getEnglishHyphenationPoints(String word) {
+        List<Integer> points = new ArrayList<>();
+
+        if (word == null || word.length() <= 3) {
+            return points;
+        }
+
+        Set<String> prefixes = new HashSet<>(Arrays.asList(
+                "re", "pre", "dis", "un", "in", "im", "anti", "auto"
+        ));
+
+        Set<String> suffixes = new HashSet<>(Arrays.asList(
+                "ing", "ed", "tion", "sion", "ment", "ness", "able", "ible"
+        ));
+
+        for (String prefix : prefixes) {
+            if (word.toLowerCase().startsWith(prefix) && word.length() > prefix.length() + 2) {
+                points.add(prefix.length());
+            }
+        }
+
+        for (String suffix : suffixes) {
+            if (word.toLowerCase().endsWith(suffix) && word.length() > suffix.length() + 2) {
+                points.add(word.length() - suffix.length());
+            }
+        }
+
+        for (int i = 2; i < word.length() - 1; i++) {
+            char prev = word.charAt(i - 1);
+            char curr = word.charAt(i);
+
+            if (isVowel(prev) && isConsonant(curr)) {
+                points.add(i);
+            }
+        }
+
+        Set<Integer> uniquePoints = new HashSet<>(points);
+        points = new ArrayList<>(uniquePoints);
+        Collections.sort(points);
+
+        return points;
+    }
+
+    private List<Integer> getMongolianHyphenationPoints(String word) {
+        List<Integer> points = new ArrayList<>();
+
+        if (word == null || word.length() <= 3) {
+            return points;
+        }
+
+        word = word.toLowerCase();
+
+        for (int i = 2; i < word.length() - 1; i++) {
+            char prev = word.charAt(i - 1);
+            char next = word.charAt(i);
+
+            if (isMongolianVowel(prev) && isMongolianConsonant(next)) {
+                points.add(i);
+            }
+
+            if (i > 1 && i < word.length() - 1) {
+                char prevPrev = word.charAt(i - 2);
+                if (isMongolianConsonant(prevPrev) &&
+                        isMongolianConsonant(prev) &&
+                        isMongolianVowel(next)) {
+                    points.add(i);
+                }
+            }
+        }
+
+        if (word.contains("ний")) {
+            int idx = word.indexOf("ний");
+            if (idx > 0) points.add(idx);
+        }
+
+        if (word.contains("ын")) {
+            int idx = word.indexOf("ын");
+            if (idx > 0) points.add(idx);
+        }
+
+        if (word.contains("ийн")) {
+            int idx = word.indexOf("ийн");
+            if (idx > 0) points.add(idx + 1);
+        }
+
+        Set<Integer> uniquePoints = new HashSet<>(points);
+        points = new ArrayList<>(uniquePoints);
+        Collections.sort(points);
+
+        return points;
+    }
+
+    private boolean isVowel(char c) {
+        return "aeiouаэиоөуүяеёюы".indexOf(Character.toLowerCase(c)) != -1;
+    }
+
+    private boolean isConsonant(char c) {
+        return Character.isLetter(c) && !isVowel(c);
+    }
+
+    private boolean isMongolianVowel(char c) {
+        String vowels = "аэиоөуүяеёюы";
+        return vowels.indexOf(c) != -1;
+    }
+
+    private boolean isMongolianConsonant(char c) {
+        String consonants = "бвгджзйклмнпрстфхцчшщь";
+        return consonants.indexOf(c) != -1;
+    }
+
+    public boolean checkWord(String word) {
+        try {
+            ProcessBuilder pb = new ProcessBuilder("hunspell", "-d", lang, "-a");
+            Process process = pb.start();
+
+            try (BufferedWriter writer = new BufferedWriter(
+                    new OutputStreamWriter(process.getOutputStream()))) {
+                writer.write(word + "\n");
+                writer.flush();
+            }
+
+            try (BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(process.getInputStream()))) {
+                String line;
+                while ((line = reader.readLine()) != null) {
+                    if (line.startsWith("*")) return true;
+                    if (line.startsWith("+")) return true;
+                }
+            }
+
+            process.waitFor();
+        } catch (Exception e) {
+            System.err.println("Hunspell алдаа: " + e.getMessage());
+            return true;
+        }
+
+        return false;
+    }
+
+    public List<String> checkWords(String[] words) {
+        List<String> incorrectWords = new ArrayList<>();
+        for (String word : words) {
+            if (!checkWord(word)) {
+                incorrectWords.add(word);
+            }
+        }
+        return incorrectWords;
+    }
+}
+
+class GreedyJustifier {
+    private HyphenationUtil hyphenationUtil;
+    private boolean useHyphenation;
+
+    public GreedyJustifier(HyphenationUtil hyphenationUtil, boolean useHyphenation) {
+        this.hyphenationUtil = hyphenationUtil;
+        this.useHyphenation = useHyphenation;
+    }
+
+    public String justify(String[] words, int width) {
+        StringBuilder result = new StringBuilder();
+        List<String> currentLine = new ArrayList<>();
+        int currentLength = 0;
+
+        // Гишүүнчлэлийн үлдэгдлийг хадгалах
+        String splitRemaining = "";
+
+        for (int i = 0; i < words.length; i++) {
+            String word = words[i];
+
+            // Өмнөх гишүүнчлэлээс үлдсэн хэсэг байвал түүнийг эхлээд ашиглах
+            if (!splitRemaining.isEmpty()) {
+                word = splitRemaining + word;
+                splitRemaining = "";
+            }
+
+            if (useHyphenation && word.length() > 4) {
+                // Гишүүнчлэл хийх боломжтой эсэхийг шалгах
+                String[] splitResult = handleHyphenation(word, width, currentLength, currentLine.isEmpty());
+
+                if (splitResult[1].isEmpty()) {
+                    // Гишүүнчлэл хийгдээгүй бол бүтэн үг
+                    word = splitResult[0];
+                } else {
+                    // Гишүүнчлэл хийгдсэн бол
+                    word = splitResult[0]; // Эхний хэсэг
+                    splitRemaining = splitResult[1]; // Дараагийн мөрөнд орох үлдсэн хэсэг
+                }
+            }
+
+            int wordLength = word.length();
+            int spaceNeeded = currentLine.isEmpty() ? 0 : 1;
+
+            if (currentLength + spaceNeeded + wordLength <= width) {
+                currentLine.add(word);
+                currentLength += spaceNeeded + wordLength;
+            } else {
+                // Мөр дүүрсэн, одоогийн мөрийг жигдлэх
+                result.append(justifyLine(currentLine, width, false));
+                result.append("\n");
+
+                // Шинэ мөр эхлүүлэх
+                currentLine.clear();
+                currentLength = 0;
+
+                // Дараагийн мөрөнд оруулахыг дахин шалгах
+                if (!splitRemaining.isEmpty()) {
+                    // Гишүүнчлэлээс үлдсэн хэсэг байвал түүнийг эхлүүлэх
+                    currentLine.add(splitRemaining);
+                    currentLength = splitRemaining.length();
+                    splitRemaining = "";
+                    i--; // Одоогийн үгийг дахин боловсруулах
+                } else {
+                    // Гишүүнчлэлээс үлдсэн хэсэг байхгүй бол одоогийн үгийг эхлүүлэх
+                    currentLine.add(word);
+                    currentLength = word.length();
+                }
+            }
+        }
+
+        // Хэрэв гишүүнчлэлээс үлдсэн хэсэг үлдсэн бол
+        if (!splitRemaining.isEmpty()) {
+            currentLine.add(splitRemaining);
+        }
+
+        // Сүүлийн мөрийг жигдлэх
+        if (!currentLine.isEmpty()) {
+            result.append(justifyLine(currentLine, width, true));
+        }
+
+        return result.toString();
     }
 
     /**
-     * Дүгнэлт хэвлэх
+     * Гишүүнчлэл боловсруулах
+     * @return String[0] - эхний хэсэг, String[1] - үлдсэн хэсэг
      */
-    private static void printConclusion(long greedyTime, long dpTime) {
-        System.out.println("""
-               
-               АЛГОРИТМЫН ХАРЬЦУУЛАЛТ:
-               
-               1. ГҮЙЦЭТГЭЛИЙН ХУГАЦАА:
-                  • Greedy: O(n) - Шугаман цаг
-                  • DP: O(n²) - Квадрат цаг
-                  • Greedy алгоритм ихэнх тохиолдолд хурдан
-                  • Одоогийн тестэд: Greedy нь DP-с %.1f дахин хурдан
-               
-               2. САНАХ ОЙН ЗАРЦУУЛАЛТ:
-                  • Greedy: O(n) - Шугаман санах ой
-                  • DP: O(n²) - Квадрат санах ой
-                  • DP алгоритм илүү их санах ой шаарддаг
-               
-               3. ҮР ДҮНГИЙН ЧАНАР:
-                  • DP: Глобал оновчтой шийдэл өгдөг
-                  • Greedy: Локал оновчтой шийдэл өгдөг
-                  • DP-ийн үр дүн илүү жигд байдаг
-                  • Hyphenation нь мөрийн тоог багасгадаг
-               
-               4. ТОХИРОМЖТОЙ ХЭРЭГЛЭЭ:
-                  • GREEDY: 
-                    - Бодит цагт жигдлэх шаардлагатай
-                    - Том текст файлууд
-                    - Санах ой хязгаарлагдмал үед
-                    - Web-based текст редакторууд
-                  
-                  • DP:
-                    - Нарийн жигдлэлт шаардлагатай
-                    - Хэвлэх материал бэлтгэх
-                    - Жижиг дунд хэмжээний текст
-                    - Нэг удаа жигдлэж олон удаа хэрэглэх
-               
-               5. HYPHENATION ИЙН НӨЛӨӨ:
-                  • Hyphenation нь үр дүнг сайжруулдаг
-                  • Мөрийн тоог 10-20% бууруулдаг
-                  • Гүйцэтгэлийг 5-10% удаашруулдаг
-                  • Монгол хэлэнд илүү үр дүнтэй
-               
-               ЕРӨНХИЙ ДҮГНЭЛТ:
-               • Хурдан гүйцэтгэл шаардлагатай бол GREEDY
-               • Хамгийн оновчтой үр дүн шаардлагатай бол DP
-               • Hyphenation нь урт текстэд илүү үр дүнтэй
-               • Монгол хэлэнд жигдлэх нь илүү төвөгтэй
-               """.formatted((double)dpTime/greedyTime));
+    private String[] handleHyphenation(String word, int width, int currentLength, boolean isFirstWord) {
+        int availableSpace = width - currentLength;
+        if (!isFirstWord) {
+            availableSpace -= 1; // Зайны орон
+        }
+
+        // Гишүүнчлэл хийх шаардлагатай эсэхийг шалгах
+        if (word.length() > availableSpace && availableSpace >= 3) {
+            return hyphenationUtil.splitWord(word, availableSpace);
+        }
+
+        // Гишүүнчлэл хийх шаардлагагүй бол
+        return new String[]{word, ""};
+    }
+
+    private String justifyLine(List<String> words, int width, boolean isLastLine) {
+        if (words.isEmpty()) return "";
+
+        if (words.size() == 1 || isLastLine) {
+            String line = String.join(" ", words);
+            return line + " ".repeat(Math.max(0, width - line.length()));
+        }
+
+        int totalWordsLength = 0;
+        for (String word : words) {
+            totalWordsLength += word.length();
+        }
+
+        int totalSpaces = width - totalWordsLength;
+        int gaps = words.size() - 1;
+
+        int baseSpaces = totalSpaces / gaps;
+        int extraSpaces = totalSpaces % gaps;
+
+        StringBuilder line = new StringBuilder();
+        for (int i = 0; i < words.size(); i++) {
+            line.append(words.get(i));
+            if (i < gaps) {
+                line.append(" ".repeat(baseSpaces));
+                if (i < extraSpaces) {
+                    line.append(" ");
+                }
+            }
+        }
+
+        return line.toString();
+    }
+}
+
+class DPJustifier {
+    private HyphenationUtil hyphenationUtil;
+    private boolean useHyphenation;
+
+    public DPJustifier(HyphenationUtil hyphenationUtil, boolean useHyphenation) {
+        this.hyphenationUtil = hyphenationUtil;
+        this.useHyphenation = useHyphenation;
+    }
+
+    public String justify(String[] words, int width) {
+        if (words == null || words.length == 0) {
+            return "";
+        }
+
+        // Эхлээд үгс болон гишүүнчлэлүүдийг боловсруулах
+        List<String> allWords = new ArrayList<>();
+
+        for (String word : words) {
+            if (useHyphenation && word.length() > width) {
+                // Урт үгийг гишүүнчлэл хийх
+                List<String> splitParts = splitLongWord(word, width);
+                allWords.addAll(splitParts);
+            } else {
+                allWords.add(word);
+            }
+        }
+
+        // Бүтэн үгс дээр DP хэрэгжүүлэх
+        int n = allWords.size();
+        double[][] cost = new double[n][n];
+
+        for (int i = 0; i < n; i++) {
+            int lineLength = 0;
+            for (int j = i; j < n; j++) {
+                String word = allWords.get(j);
+
+                if (j == i) {
+                    lineLength = word.length();
+                } else {
+                    lineLength += 1 + word.length(); // Зай + үг
+                }
+
+                if (lineLength > width) {
+                    cost[i][j] = Double.POSITIVE_INFINITY;
+                } else if (j == n - 1) {
+                    cost[i][j] = 0; // Сүүлийн мөр
+                } else {
+                    int spaces = width - lineLength;
+                    cost[i][j] = spaces * spaces; // Зардал = spaces²
+                }
+            }
+        }
+
+        double[] minCost = new double[n];
+        int[] breakPoints = new int[n];
+        Arrays.fill(minCost, Double.POSITIVE_INFINITY);
+
+        for (int i = n - 1; i >= 0; i--) {
+            if (cost[i][n - 1] < Double.POSITIVE_INFINITY) {
+                minCost[i] = cost[i][n - 1];
+            }
+            breakPoints[i] = n;
+
+            for (int j = n - 1; j > i; j--) {
+                if (cost[i][j - 1] < Double.POSITIVE_INFINITY &&
+                        minCost[j] < Double.POSITIVE_INFINITY) {
+                    double currentCost = cost[i][j - 1] + minCost[j];
+                    if (currentCost < minCost[i]) {
+                        minCost[i] = currentCost;
+                        breakPoints[i] = j;
+                    }
+                }
+            }
+        }
+
+        if (minCost[0] == Double.POSITIVE_INFINITY) {
+            System.out.println("DP шийдэл олдсонгүй, Greedy алгоритмыг ашиглаж байна...");
+            GreedyJustifier greedy = new GreedyJustifier(hyphenationUtil, useHyphenation);
+            return greedy.justify(words, width);
+        }
+
+        StringBuilder result = new StringBuilder();
+        int i = 0;
+
+        while (i < n) {
+            int j = breakPoints[i];
+            List<String> lineWords = new ArrayList<>();
+
+            for (int k = i; k < j; k++) {
+                lineWords.add(allWords.get(k));
+            }
+
+            result.append(formatLine(lineWords, width, j == n));
+            if (j < n) {
+                result.append("\n");
+            }
+            i = j;
+        }
+
+        return result.toString();
+    }
+
+    /**
+     * Урт үгийг гишүүнчлэх
+     */
+    private List<String> splitLongWord(String word, int width) {
+        List<String> parts = new ArrayList<>();
+        String remaining = word;
+
+        while (!remaining.isEmpty()) {
+            if (remaining.length() <= width) {
+                parts.add(remaining);
+                break;
+            }
+
+            String[] splitResult = hyphenationUtil.splitWord(remaining, width);
+            parts.add(splitResult[0]);
+            remaining = splitResult[1];
+        }
+
+        return parts;
+    }
+
+    private String formatLine(List<String> words, int width, boolean isLastLine) {
+        if (words.isEmpty()) {
+            return " ".repeat(width);
+        }
+
+        if (words.size() == 1 || isLastLine) {
+            String line = String.join(" ", words);
+            int padding = width - line.length();
+            if (padding > 0) {
+                return line + " ".repeat(padding);
+            }
+            return line;
+        }
+
+        int totalLength = 0;
+        for (String word : words) {
+            totalLength += word.length();
+        }
+
+        int totalSpaces = width - totalLength;
+        int gaps = words.size() - 1;
+
+        if (gaps == 0) {
+            return words.get(0) + " ".repeat(totalSpaces);
+        }
+
+        int baseSpaces = totalSpaces / gaps;
+        int extraSpaces = totalSpaces % gaps;
+
+        StringBuilder line = new StringBuilder();
+        for (int i = 0; i < words.size(); i++) {
+            line.append(words.get(i));
+            if (i < gaps) {
+                line.append(" ".repeat(baseSpaces));
+                if (i < extraSpaces) {
+                    line.append(" ");
+                }
+            }
+        }
+
+        return line.toString();
     }
 }
